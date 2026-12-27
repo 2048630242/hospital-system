@@ -1,0 +1,25 @@
+# 依赖与构建产物
+node_modules/
+dist/
+dist-ssr/
+target/
+.venv/
+__pycache__/
+*.pyc
+
+# 环境变量与密钥
+.env
+.env.local
+*.local
+
+# IDE / 系统
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# 日志与缓存
+*.log
+.npm-cache/
+.trae-html-share-packages/

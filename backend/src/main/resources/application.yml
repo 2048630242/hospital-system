@@ -1,0 +1,15 @@
+spring:
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:hospital}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: ${DB_USERNAME:root}
+    # 本地运行时通过环境变量 DB_PASSWORD 提供数据库密码，切勿把真实密码写进仓库
+    password: ${DB_PASSWORD:}
+  data:
+    redis:
+       host: ${REDIS_HOST:127.0.0.1}
+       port: ${REDIS_PORT:6379}
+       database: ${REDIS_DATABASE:0}
+mybatis:
+  configuration:
+    map-underscore-to-camel-case: true
