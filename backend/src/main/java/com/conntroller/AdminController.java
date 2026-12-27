@@ -1,5 +1,6 @@
 package com.conntroller;
 
+import com.mapper.AppointmentMapper;
 import com.mapper.DepartmentMapper;
 import com.mapper.DoctorMapper;
 import com.mapper.NoticeMapper;
@@ -36,6 +37,8 @@ public class AdminController {
     private ScheduleMapper scheduleMapper;
     @Autowired
     private NoticeMapper noticeMapper;
+    @Autowired
+    private AppointmentMapper appointmentMapper;
     @Autowired
     private UserService userService;
 
@@ -153,9 +156,31 @@ public class AdminController {
         return Result.success("创建成功");
     }
 
+    @PutMapping("/schedules/{id}")
+    public Result updateSchedule(@PathVariable Integer id, @RequestBody Schedule schedule) {
+        checkAdmin();
+        Schedule existing = scheduleMapper.findById(id);
+        if (existing == null) {
+            return Result.error("排班不存在");
+        }
+        Integer total = schedule.getTotal();
+        if (total == null || total < 0) {
+            return Result.error("总号数不能为空且不能为负数");
+        }
+        int occupied = appointmentMapper.countOccupiedBySchedule(id);
+        if (total < occupied) {
+            return Result.error("总号数不能小于已挂号数（当前已挂 " + occupied + " 个）");
+        }
+        scheduleMapper.updateTotal(id, total);
+        return Result.success("更新成功");
+    }
+
     @DeleteMapping("/schedules/{id}")
     public Result deleteSchedule(@PathVariable Integer id) {
         checkAdmin();
+        if (appointmentMapper.countOccupiedBySchedule(id) > 0) {
+            return Result.error("该排班已有患者挂号，无法删除");
+        }
         scheduleMapper.delete(id);
         return Result.success("删除成功");
     }

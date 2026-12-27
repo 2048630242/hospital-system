@@ -14,6 +14,9 @@ public interface UserMapper {
     @Select("select * from user where username = #{username}")
     User findByUsername(String username);
 
+    @Select("select count(*) from user where id = #{id}")
+    int countById(Integer id);
+
     @Insert("insert into user (username, password, name, phone, role, create_time) " +
             "values (#{username}, #{password}, #{name}, #{phone}, #{role}, now())")
     @Options(useGeneratedKeys = true, keyProperty = "id")

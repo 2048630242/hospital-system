@@ -11,6 +11,9 @@ public class UserService implements UserImpl {
     @Autowired
     private UserMapper userMapper;
 
+    @Autowired
+    private TokenService tokenService;
+
     @Override
     public User findByUsername(String username) {
         return userMapper.findByUsername(username);
@@ -28,6 +31,8 @@ public class UserService implements UserImpl {
 
     @Override
     public void delete(Integer id) {
+        // 先作废登录凭证，再删账号：即使后续删库失败，旧 token 也已被剪掉
+        tokenService.revokeAll(id);
         userMapper.delete(id);
     }
 }

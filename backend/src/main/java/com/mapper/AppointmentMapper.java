@@ -37,6 +37,9 @@ public interface AppointmentMapper {
     @Select("select count(*) from appointment where patient_id = #{patientId} and schedule_id = #{scheduleId} and status = 0")
     int countActive(@Param("patientId") Integer patientId, @Param("scheduleId") Integer scheduleId);
 
+    @Select("select count(*) from appointment where schedule_id = #{scheduleId} and status <> 2")
+    int countOccupiedBySchedule(Integer scheduleId);
+
     @Update("update appointment set status = #{status} where id = #{id}")
     void updateStatus(@Param("id") Integer id, @Param("status") Integer status);
 }

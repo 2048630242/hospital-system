@@ -2,12 +2,11 @@ package com.conntroller;
 
 import com.pojo.Result;
 import com.pojo.User;
+import com.service.TokenService;
 import com.service.UserService;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.utils.AuthContext;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -15,10 +14,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -27,15 +24,10 @@ public class UserController {
     private UserService userService;
 
     @Autowired
-    private StringRedisTemplate stringRedisTemplate;
-
-    @Autowired
-    private ObjectMapper objectMapper;
+    private TokenService tokenService;
 
     @Autowired
     private BCryptPasswordEncoder passwordEncoder;
-
-    private static final String LOGIN_TOKEN_PREFIX = "login:token:";
 
     @PostMapping("/register")
     public Result register(@RequestBody Map<String, Object> body) {
@@ -80,14 +72,7 @@ public class UserController {
         loginInfo.put("id", user.getId());
         loginInfo.put("username", user.getUsername());
         loginInfo.put("role", user.getRole());
-        String token = UUID.randomUUID().toString().replace("-", "");
-
-        try {
-            String json = objectMapper.writeValueAsString(loginInfo);
-            stringRedisTemplate.opsForValue().set(LOGIN_TOKEN_PREFIX + token, json, Duration.ofHours(12));
-        } catch (JsonProcessingException e) {
-            return Result.error("登录失败");
-        }
+        String token = tokenService.issue(loginInfo);
 
         // 登录返回真实 role，不信任前端传入的角色
         Map<String, Object> data = new HashMap<>();
@@ -102,8 +87,19 @@ public class UserController {
     public Result logout(HttpServletRequest request) {
         String auth = request.getHeader("Authorization");
         if (auth != null && auth.startsWith("Bearer ")) {
-            stringRedisTemplate.delete(LOGIN_TOKEN_PREFIX + auth.substring(7));
+            tokenService.revoke(auth.substring(7));
         }
         return Result.success("退出成功");
+    }
+
+    // 挂失：一次作废该账号所有设备上的登录凭证，其它终端上的旧手环立即失效
+    @PostMapping("/revoke-all")
+    public Result revokeAll() {
+        Integer userId = AuthContext.getUserId();
+        if (userId == null) {
+            return Result.error("请先登录");
+        }
+        tokenService.revokeAll(userId);
+        return Result.success("已作废该账号全部登录凭证，请重新登录");
     }
 }

@@ -5,6 +5,7 @@ import com.pojo.ScheduleVO;
 import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
@@ -32,6 +33,11 @@ public interface ScheduleMapper {
 
     @Delete("delete from schedule where id = #{id}")
     void delete(Integer id);
+
+    @Update("update schedule set total = #{total}, " +
+            "remain = #{total} - (select count(*) from appointment a where a.schedule_id = #{id} and a.status <> 2) " +
+            "where id = #{id}")
+    int updateTotal(@Param("id") Integer id, @Param("total") Integer total);
 
     @Update("update schedule set remain = remain - 1 where id = #{id} and remain > 0")
     int decrementRemain(Integer id);
