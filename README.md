@@ -109,6 +109,20 @@ uvicorn main:app --host 127.0.0.1 --port 8000
 curl -X POST http://127.0.0.1:8000/chat -H "Content-Type: application/json" -d "{\"message\":\"明天上午有哪些医生出诊？\"}"
 ```
 
+## Docker Compose 一键启动（可选）
+
+不想手动安装 JDK / MySQL / Redis / Node / Python 时，可用 Docker 一次拉起全部 5 个服务（MySQL 8、Redis 7、后端、智能客服、Nginx 前端）：
+
+```bash
+cp .env.example .env        # Windows PowerShell: Copy-Item .env.example .env
+# 编辑 .env，填写必填的 DB_PASSWORD；LLM_API_KEY 可选（不填则智能客服不可用）
+docker compose up -d --build
+```
+
+启动后打开 http://localhost:8088 （端口可通过 `.env` 的 `WEB_PORT` 修改）。MySQL 首次启动时会自动执行 `backend/hospital.sql` 建库并写入演示数据；重置数据库用 `docker compose down -v`。
+
+> 说明：此方式仍需在 `.env` 中填写数据库密码与模型密钥；构建阶段会跳过后端测试（仓库中的 `JwtTest` 已过期）。
+
 ## 核心设计
 
 - **认证**：`TokenService` 统一管理登录令牌——登录生成随机令牌写入 Redis（`login:token:<token>`，**闲置 12 小时失效、每次请求自动续期**），并按用户维护 `login:user:<userId>` 索引；前端通过 `Authorization: Bearer <token>` 携带，拦截器校验令牌、回查账号是否仍存在（账号被删立即失效）后把用户信息放入 `ThreadLocal`，控制器用 `AuthContext` 取当前用户与角色。`POST /api/auth/logout` 退出当前设备，`POST /api/auth/revoke-all` 一次作废该账号全部设备令牌（删除用户时也会自动调用）。前端菜单/路由按角色控制，后端接口同样按角色校验。

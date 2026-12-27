@@ -1,0 +1,6 @@
+node_modules/
+dist/
+.npm-cache/
+.trae-html-share-packages/
+.vscode/
+*.local

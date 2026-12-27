@@ -1,0 +1,81 @@
+# 医院挂号管理系统 · 一键启动（MySQL 8 + Redis 7 + Spring Boot + Python 智能客服 + Nginx 前端）
+#
+# 用法：
+#   1. 复制根目录 .env.example 为 .env 并填写 DB_PASSWORD（必填）、LLM_API_KEY（可选）
+#   2. docker compose up -d --build
+#   3. 打开 http://localhost:${WEB_PORT:-8088}
+# 重置数据库（重新执行 hospital.sql）：docker compose down -v
+name: hospital-system
+
+services:
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:?请在 .env 中设置 DB_PASSWORD}
+      MYSQL_DATABASE: hospital
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_general_ci
+    volumes:
+      - mysql-data:/var/lib/mysql
+      # 仅在数据卷为空（首次启动）时自动执行，建库 + 建表 + 写入演示数据
+      - ./backend/hospital.sql:/docker-entrypoint-initdb.d/01-hospital.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_NAME: hospital
+      DB_USERNAME: root
+      DB_PASSWORD: ${DB_PASSWORD:?请在 .env 中设置 DB_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      TZ: Asia/Shanghai
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  ai:
+    build: ./ai-service
+    restart: unless-stopped
+    environment:
+      # 容器内通过服务名访问后端，不是 127.0.0.1
+      HOSPITAL_API_BASE: http://backend:8080
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.deepseek.com}
+      LLM_MODEL: ${LLM_MODEL:-deepseek-chat}
+    depends_on:
+      - backend
+
+  web:
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-8088}:80"
+    depends_on:
+      - backend
+      - ai
+
+volumes:
+  mysql-data:
